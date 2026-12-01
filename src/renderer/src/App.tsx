@@ -9,6 +9,8 @@ import LicensesPage from './pages/licenses/LicensesPage';
 import LicenseDetailPage from './pages/licenses/LicenseDetailPage';
 import BackupsPage from './pages/BackupsPage';
 import { ThemeProvider } from './context/ThemeContext';
+import LoginPage from './pages/LoginPage';
+import { isSignedIn, onSignOut } from './lib/portalAuth';
 
 function ShellLayout({ children }: { children: React.ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -38,6 +40,17 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  const [signedIn, setSignedIn] = useState(isSignedIn);
+  useEffect(() => onSignOut(() => setSignedIn(false)), []);
+
+  if (!signedIn) {
+    return (
+      <ThemeProvider>
+        <LoginPage onSignedIn={() => setSignedIn(true)} />
+      </ThemeProvider>
+    );
+  }
+
   return (
     <ThemeProvider>
       <BrowserRouter>

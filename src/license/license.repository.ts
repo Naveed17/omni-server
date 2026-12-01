@@ -61,12 +61,13 @@ export class LicenseRepository {
     modules: Record<string, boolean>;
     schemaId?: string | null;
     adminUsername?: string;
-    adminPassword?: string;
+    /** PBKDF2 hash (common/password.ts), never the plain password */
+    adminPasswordHash: string;
     businessProfiles?: string[];
   }): Promise<LicenseRecord> {
     const id = data.id || `lic_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const res = await this.db.query(
-      `INSERT INTO licenses (id, key, user_name, whatsapp_number, is_enabled, max_devices, license_type, expires_at, modules, schema_id, admin_username, admin_password, business_profiles)
+      `INSERT INTO licenses (id, key, user_name, whatsapp_number, is_enabled, max_devices, license_type, expires_at, modules, schema_id, admin_username, admin_password_hash, business_profiles)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING *`,
       [
@@ -81,7 +82,7 @@ export class LicenseRepository {
         JSON.stringify(data.modules),
         data.schemaId || null,
         data.adminUsername || 'admin',
-        data.adminPassword || '1234',
+        data.adminPasswordHash,
         JSON.stringify(data.businessProfiles || ['standard']),
       ]
     );
@@ -179,6 +180,20 @@ export class LicenseRepository {
       deviceName: row.device_name || 'Unknown PC',
       activatedAt: row.activated_at,
     }));
+  }
+
+  /** The license admin's password hash. Kept out of LicenseRecord so it never reaches a list response. */
+  async getAdminPasswordHash(licenseId: string): Promise<string | null> {
+    const res = await this.db.query('SELECT admin_password_hash FROM licenses WHERE id = $1', [licenseId]);
+    return res.rows[0]?.admin_password_hash ?? null;
+  }
+
+  async setAdminPasswordHash(licenseId: string, hash: string): Promise<boolean> {
+    const res = await this.db.query(
+      'UPDATE licenses SET admin_password_hash = $2, admin_password = NULL, updated_at = NOW() WHERE id = $1',
+      [licenseId, hash],
+    );
+    return (res.rowCount ?? 0) > 0;
   }
 
   async getSupportSettings(): Promise<{ phone: string; email: string }> {

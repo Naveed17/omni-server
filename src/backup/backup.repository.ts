@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { LicenseBackupRecord, mapBackupRow } from './backup.types';
@@ -23,7 +24,8 @@ export class BackupRepository {
     notes?: string;
     recordCount?: number;
   }): Promise<LicenseBackupRecord> {
-    const id = data.id || `bk_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    // Unguessable: 96 random bits
+    const id = data.id || `bk_${Date.now().toString(36)}_${randomBytes(12).toString('hex')}`;
     const lowerName = data.originalName.toLowerCase();
     const format = data.format || (lowerName.endsWith('.zip') ? 'zip' : 'db');
 

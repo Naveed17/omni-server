@@ -4,6 +4,7 @@ import { DatabaseService } from '../database/database.service';
 import { normalizeModules, OmniposModuleFlags } from '../common/modules';
 import { schemaIdForLicenseKey } from '../common/database-mode';
 import { LicenseRecord } from './license.types';
+import { DEFAULT_ADMIN_PASSWORD, hashPassword, isPasswordHash, verifyPassword } from '../common/password';
 import {
   ActivityItem,
   AttentionItem,
@@ -73,13 +74,46 @@ export class LicenseService {
         databaseMode: 'online' as const,
         schemaId,
         businessProfiles: license.businessProfiles || ['standard'],
+        // The plain password is never stored or sent: the app checks the login against this hash
         adminUser: {
           username: license.adminUsername || 'admin',
-          password: license.adminPassword || '1234',
+          passwordHash: await this.adminPasswordHash(license.id),
           name: license.userName || 'Store Manager (Admin)',
           role: 'admin' as const,
         },
       },
+    };
+  }
+
+  /** The stored hash, or (for a row the start-up migration has not reached) the default's hash. */
+  private async adminPasswordHash(licenseId: string): Promise<string> {
+    const stored = await this.licenses.getAdminPasswordHash(licenseId);
+    if (isPasswordHash(stored)) return stored;
+    const hash = hashPassword(DEFAULT_ADMIN_PASSWORD);
+    await this.licenses.setAdminPasswordHash(licenseId, hash);
+    return hash;
+  }
+
+  /** True when username + password match the license admin (used by cloud admin devices). */
+  async checkAdminCredentials(licenseId: string, username: string, password: string): Promise<boolean> {
+    const license = await this.licenses.findById(licenseId);
+    if (!license) return false;
+    const userOk = String(username || '').trim().toLowerCase() === String(license.adminUsername || 'admin').toLowerCase();
+    const passOk = verifyPassword(password, await this.adminPasswordHash(licenseId));
+    return userOk && passOk;
+  }
+
+  /** Portal: set a new license admin password (only its hash is stored). */
+  async resetAdminPassword(id: string, password?: string) {
+    const plain = String(password ?? '').trim();
+    if (plain.length < 4) throw new BadRequestException('Password must be at least 4 characters.');
+    const license = await this.licenses.findById(id);
+    if (!license) throw new NotFoundException('License not found');
+    await this.licenses.setAdminPasswordHash(id, hashPassword(plain));
+    return {
+      success: true,
+      message:
+        'Admin password changed. New activations and admin devices use it; tills already activated keep their own local admin password.',
     };
   }
 
@@ -135,7 +169,6 @@ export class LicenseService {
         businessProfiles: found.businessProfiles || ['standard'],
         adminUser: {
           username: found.adminUsername || 'admin',
-          password: found.adminPassword || '1234',
           name: found.userName || 'Store Manager (Admin)',
           role: 'admin' as const,
         },
@@ -360,7 +393,7 @@ export class LicenseService {
     }
 
     const adminUsername = body.adminUsername?.trim() || 'admin';
-    const adminPassword = body.adminPassword?.trim() || '1234';
+    const adminPassword = body.adminPassword?.trim() || DEFAULT_ADMIN_PASSWORD;
 
     let profiles = body.businessProfiles;
     if (!profiles || !Array.isArray(profiles) || profiles.length === 0) {
@@ -387,7 +420,7 @@ export class LicenseService {
       modules: normalizeModules(body.modules),
       schemaId: schemaIdForLicenseKey(key),
       adminUsername,
-      adminPassword,
+      adminPasswordHash: hashPassword(adminPassword),
       businessProfiles: profiles,
     });
 

@@ -21,7 +21,6 @@ export interface LicenseRecord {
   databaseMode: 'local' | 'online';
   schemaId: string | null;
   adminUsername?: string;
-  adminPassword?: string;
   businessProfiles: string[];
   activeDevices: LicenseDevice[];
   createdAt?: Date | string;
@@ -67,7 +66,6 @@ export function mapLicenseRow(
     databaseMode: 'online',
     schemaId: row.schemaId || row.schema_id || null,
     adminUsername: String(row.adminUsername || row.admin_username || 'admin'),
-    adminPassword: String(row.adminPassword || row.admin_password || '1234'),
     businessProfiles,
     activeDevices: devices,
     createdAt: row.createdAt ?? row.created_at,
