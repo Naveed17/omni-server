@@ -53,6 +53,7 @@ export class BackupController {
     if (!file) {
       throw new BadRequestException('File is required in multipart form data (field name: "file").');
     }
+    await this.backupService.requireActivatedDevice(key, hwid);
 
     const record = await this.backupService.saveBackup({
       licenseKey: key,
@@ -72,26 +73,34 @@ export class BackupController {
   }
 
   /**
-   * Check latest backup for a license key
+   * Latest backup of this store. Caller: an activated terminal (x-license-key + x-device-hwid).
    */
   @Get('latest')
   async getLatest(
     @Headers('x-license-key') headerKey?: string,
+    @Headers('x-device-hwid') hwid?: string,
     @Query('key') queryKey?: string,
   ) {
     const key = (headerKey || queryKey || '').trim().toUpperCase();
     if (!key) {
       throw new BadRequestException('License key is required.');
     }
-    return await this.backupService.getLatestBackup(key);
+    return await this.backupService.getLatestBackup(key, hwid);
   }
 
   /**
-   * Download a backup by ID (e.g. for disaster recovery or machine replacement)
+   * Download one of this store's backups (disaster recovery). Caller: an activated terminal of
+   * the same license (x-license-key + x-device-hwid headers); other stores' backups are 404.
    */
   @Get(':id/download')
-  async downloadBackup(@Param('id') id: string, @Res() res: Response) {
-    const { record, buffer, filePath } = await this.backupService.getBackupFileForDownload(id);
+  async downloadBackup(
+    @Param('id') id: string,
+    @Res() res: Response,
+    @Headers('x-license-key') key?: string,
+    @Headers('x-device-hwid') hwid?: string,
+  ) {
+    const license = await this.backupService.requireActivatedDevice(key || '', hwid);
+    const { record, buffer, filePath } = await this.backupService.getBackupFileForDownload(id, license.id);
     res.setHeader('Content-Type', record.mimeType || 'application/octet-stream');
     res.setHeader('Content-Disposition', `attachment; filename="${record.originalName}"`);
     if (buffer) {

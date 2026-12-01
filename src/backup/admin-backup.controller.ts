@@ -115,11 +115,11 @@ export class AdminBackupController {
    */
   @Get('licenses/:licenseId/backups/:backupId/download')
   async downloadBackup(
-    @Param('licenseId') _licenseId: string,
+    @Param('licenseId') licenseId: string,
     @Param('backupId') backupId: string,
     @Res() res: Response,
   ) {
-    const { record, buffer, filePath } = await this.backupService.getBackupFileForDownload(backupId);
+    const { record, buffer, filePath } = await this.backupService.getBackupFileForDownload(backupId, licenseId);
     res.setHeader('Content-Type', record.mimeType || 'application/octet-stream');
     res.setHeader('Content-Disposition', `attachment; filename="${record.originalName}"`);
     if (buffer) {

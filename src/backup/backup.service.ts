@@ -53,6 +53,22 @@ export class BackupService {
   }
 
   /**
+   * The caller must be a terminal activated on this license (its HWID is in license_devices).
+   * Knowing the license key alone is not enough to upload, list or download a store's backups.
+   */
+  async requireActivatedDevice(licenseKey: string, hwid: string | undefined) {
+    const key = String(licenseKey || '').trim().toUpperCase();
+    const device = String(hwid || '').trim();
+    if (!key || !device) throw new ForbiddenException('License key and device id are required.');
+    const license = await this.licenseRepo.findByKey(key);
+    // Same answer for an unknown key and a foreign device, so keys cannot be probed
+    if (!license || !license.activeDevices.some((d) => d.hwid === device)) {
+      throw new ForbiddenException('This device is not activated for this license.');
+    }
+    return license;
+  }
+
+  /**
    * Save uploaded backup (.zip or .db) from POS terminal or Admin portal
    */
   async saveBackup(params: {
@@ -166,11 +182,8 @@ export class BackupService {
   /**
    * Get latest backup status for a license key
    */
-  async getLatestBackup(licenseKey: string) {
-    const license = await this.licenseRepo.findByKey(licenseKey);
-    if (!license) {
-      throw new NotFoundException(`License key not found.`);
-    }
+  async getLatestBackup(licenseKey: string, hwid: string | undefined) {
+    const license = await this.requireActivatedDevice(licenseKey, hwid);
 
     const latest = await this.backupRepo.findLatestByLicenseKey(license.key);
     return {
@@ -189,13 +202,14 @@ export class BackupService {
   /**
    * Get single backup metadata and path for download
    */
-  async getBackupFileForDownload(id: string): Promise<{
+  async getBackupFileForDownload(id: string, licenseId: string): Promise<{
     record: LicenseBackupRecord;
     buffer?: Buffer;
     filePath?: string;
   }> {
     const record = await this.backupRepo.findByIdWithData(id);
-    if (!record) {
+    // A backup is only served to its own store
+    if (!record || record.licenseId !== licenseId) {
       throw new NotFoundException('Backup file record not found.');
     }
 

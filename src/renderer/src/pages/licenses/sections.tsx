@@ -176,7 +176,7 @@ export function ModulesSection({ lic }: { lic: LicenseRecord }) {
 
 export function BackupsSection({ lic }: { lic: LicenseRecord }) {
   const { data: backups = [], isLoading } = useLicenseBackups(lic.id);
-  const { upload, remove, downloadUrl } = useBackupActions(lic.id);
+  const { upload, remove, download } = useBackupActions(lic.id);
   const [file, setFile] = useState<File | null>(null);
   const [notes, setNotes] = useState('');
   const total = backups.reduce((s, b) => s + (b.fileSize || 0), 0);
@@ -251,9 +251,9 @@ export function BackupsSection({ lic }: { lic: LicenseRecord }) {
                       {b.notes ? ` · “${b.notes}”` : ''}
                     </span>
                   </span>
-                  <a href={downloadUrl(b.id)} download={b.originalName} className="btn btn-sm btn-icon btn-ghost w-8 h-8" aria-label="Download backup" title="Download">
+                  <button type="button" onClick={() => download(b.id, b.originalName)} className="btn btn-sm btn-icon btn-ghost w-8 h-8" aria-label="Download backup" title="Download">
                     <Download className="w-3.5 h-3.5" />
-                  </a>
+                  </button>
                   <button
                     type="button"
                     onClick={() => { if (confirm(`Permanently delete "${b.originalName}"? This cannot be undone.`)) remove.mutate(b.id); }}

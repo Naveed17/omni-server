@@ -166,6 +166,27 @@ export function useDeleteBackup() {
 export const backupDownloadUrl = (licenseId: string, backupId: string) =>
   `/api/admin/licenses/${licenseId}/backups/${backupId}/download`;
 
+/**
+ * Downloads a backup through fetch, so the portal session token goes with it (a plain link
+ * cannot send the Authorization header and would be refused).
+ */
+export async function downloadBackup(licenseId: string, backupId: string, fileName: string): Promise<void> {
+  try {
+    const res = await fetch(backupDownloadUrl(licenseId, backupId));
+    if (!res.ok) throw new Error(`Download failed (${res.status})`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName || 'omnipos-backup';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e: any) {
+    toast.error(e?.message || 'Download failed');
+  }
+}
+
 export function useLicenseBackups(licenseId: string | undefined) {
   return useQuery({
     queryKey: licenseKeys.backups(licenseId || ''),
@@ -282,7 +303,7 @@ export function useBackupActions(licenseId: string) {
     onError: (e: any) => toast.error(e?.message || 'Delete failed'),
   });
 
-  const downloadUrl = (backupId: string) => backupDownloadUrl(licenseId, backupId);
+  const download = (backupId: string, fileName: string) => downloadBackup(licenseId, backupId, fileName);
 
-  return { upload, remove, downloadUrl };
+  return { upload, remove, download };
 }

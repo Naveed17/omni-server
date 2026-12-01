@@ -4,7 +4,7 @@ import { RefreshCw, Search, FileArchive, Database, Download, Trash2, ChevronRigh
 import { BACKUP_STALE_DAYS } from '@common/overview';
 import { formatBytes, timeAgo, useOverview } from '../lib/api';
 import {
-  backupDownloadUrl, licenseStatus, useAllBackups, useBackupCounts, useDeleteBackup, useLicenses,
+  downloadBackup, licenseStatus, useAllBackups, useBackupCounts, useDeleteBackup, useLicenses,
   type StoreBackup,
 } from '../lib/licenses';
 
@@ -255,15 +255,15 @@ export default function BackupsPage() {
                               <span className="block num text-[12px] text-fg">{formatBytes(b.fileSize)}</span>
                               <span className="block text-[11px] text-faint truncate">{b.deviceName || 'Terminal'}</span>
                             </span>
-                            <a
-                              href={backupDownloadUrl(b.licenseId, b.id)}
-                              download={b.originalName}
+                            <button
+                              type="button"
+                              onClick={() => downloadBackup(b.licenseId, b.id, b.originalName)}
                               className="btn btn-sm btn-icon btn-ghost w-8 h-8"
                               aria-label={`Download ${b.originalName}`}
                               title="Download"
                             >
                               <Download className="w-3.5 h-3.5" />
-                            </a>
+                            </button>
                             <button
                               type="button"
                               onClick={() => {
