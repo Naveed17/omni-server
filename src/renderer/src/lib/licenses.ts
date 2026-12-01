@@ -23,6 +23,8 @@ export interface LicenseRecord {
   modules: Record<string, boolean>;
   businessProfiles?: string[];
   activeDevices: LicenseDevice[];
+  /** Login name of the license admin (the password is stored only as a hash on the server) */
+  adminUsername?: string;
   createdAt?: string;
 }
 
@@ -254,6 +256,8 @@ export function useLicenseActions() {
         undo,
       );
     },
+    resetAdminPassword: (l: LicenseRecord, password: string) =>
+      run(() => post(`/api/admin/licenses/${l.id}/admin-password`, { password }), `Admin password changed for ${l.userName}`),
   };
 }
 

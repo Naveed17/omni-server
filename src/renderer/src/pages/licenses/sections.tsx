@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Copy, Check, Laptop, Trash2, UploadCloud, FileArchive, Database, Download, RefreshCw,
+  Copy, Check, Laptop, Trash2, UploadCloud, FileArchive, Database, Download, RefreshCw, KeyRound,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatBytes, timeAgo } from '../../lib/api';
@@ -34,6 +34,88 @@ export function Field({ label, children }: { label: string; children: React.Reac
     <div className="py-3 flex items-start justify-between gap-6 border-b border-line last:border-b-0">
       <dt className="eyebrow text-faint pt-0.5 shrink-0">{label}</dt>
       <dd className="m-0 text-[13px] text-fg text-right min-w-0">{children}</dd>
+    </div>
+  );
+}
+
+/**
+ * License admin login: shows the username and sets a new password. The server keeps only a
+ * hash, so the current password cannot be shown — support sets a new one and tells the owner.
+ */
+export function AdminLoginPanel({ lic, style }: { lic: LicenseRecord; style?: React.CSSProperties }) {
+  const { resetAdminPassword } = useLicenseActions();
+  const [open, setOpen] = useState(false);
+  const [pass, setPass] = useState('');
+  const [pass2, setPass2] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const close = () => {
+    setOpen(false);
+    setPass('');
+    setPass2('');
+    setError('');
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pass.trim().length < 4) return setError('Use at least 4 characters.');
+    if (pass !== pass2) return setError('The two passwords do not match.');
+    setBusy(true);
+    setError('');
+    try {
+      await resetAdminPassword(lic, pass.trim());
+      close();
+    } catch (err: any) {
+      setError(err?.message || 'Could not change the password.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel rise p-5 space-y-3" style={style}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[13.5px] font-medium text-fg m-0 tracking-tight">Admin login</h2>
+        {!open && (
+          <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>
+            <KeyRound className="w-3.5 h-3.5" /> Reset password
+          </button>
+        )}
+      </div>
+      <dl className="m-0">
+        <Field label="Username">
+          <span className="font-mono text-[12px]">{lic.adminUsername || 'admin'}</span>
+        </Field>
+        <Field label="Password">
+          <span className="text-muted text-[12px]">Hidden (stored as a hash)</span>
+        </Field>
+      </dl>
+
+      {open ? (
+        <form onSubmit={submit} className="space-y-3">
+          <label className="block">
+            <span className="eyebrow block mb-2">New password</span>
+            <input className="input" type="password" autoComplete="new-password" autoFocus value={pass} onChange={(e) => { setPass(e.target.value); setError(''); }} />
+          </label>
+          <label className="block">
+            <span className="eyebrow block mb-2">Confirm password</span>
+            <input className="input" type="password" autoComplete="new-password" value={pass2} onChange={(e) => { setPass2(e.target.value); setError(''); }} />
+          </label>
+          {error && <p role="alert" className="text-[12px] m-0" style={{ color: 'var(--bad)' }}>{error}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn btn-sm btn-ghost" onClick={close} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-sm btn-primary" disabled={busy || !pass || !pass2}>
+              {busy ? 'Saving…' : 'Set password'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <p className="text-[12px] text-muted m-0 leading-relaxed">
+          Used when a new PC is activated with this key and to connect the owner's admin PC or phone. PCs already
+          activated keep their own login.
+        </p>
+      )}
     </div>
   );
 }
