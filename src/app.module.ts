@@ -4,6 +4,7 @@ import { DatabaseModule } from './database/database.module';
 import { LicenseModule } from './license/license.module';
 import { BackupModule } from './backup/backup.module';
 import { HealthController } from './health.controller';
+import { CloudModule } from './cloud/cloud.module';
 
 @Module({
   imports: [
@@ -11,6 +12,7 @@ import { HealthController } from './health.controller';
     DatabaseModule,
     LicenseModule,
     BackupModule,
+    CloudModule,
   ],
   controllers: [
     HealthController,
