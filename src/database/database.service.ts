@@ -1,14 +1,17 @@
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { Pool, QueryResult } from 'pg';
+import { DEFAULT_ADMIN_PASSWORD, hashPassword } from '../common/password';
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private pool: Pool;
 
   constructor() {
-    const connString =
-      process.env.DATABASE_URL ||
-      'postgresql://neondb_owner:npg_b9mhJvZp7sYR@ep-restless-math-ayb184fz-pooler.c-5.us-east-2.aws.neon.tech/neondb?sslmode=require';
+    // No built-in fallback: the connection string (with its password) lives only in the environment
+    const connString = process.env.DATABASE_URL;
+    if (!connString) {
+      throw new Error('DATABASE_URL is not set. Add it to .env (local) or the Vercel project environment.');
+    }
 
     this.pool = new Pool({
       connectionString: connString,
@@ -27,6 +30,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       console.log(`[DatabaseService] Connected to Neon PostgreSQL at ${res.rows[0].now}`);
 
       await this.initSchema();
+      await this.migrateAdminPasswords();
       console.log('[DatabaseService] Schema verified successfully.');
     } catch (err: any) {
       console.error('[DatabaseService] Failed to connect to Neon PostgreSQL:', err.message);
@@ -57,6 +61,24 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * One-time move from plain-text license admin passwords to PBKDF2 hashes. Each row is hashed
+   * and its plain text cleared in the same statement; a row with no password gets the default.
+   */
+  private async migrateAdminPasswords() {
+    const res = await this.pool.query(
+      `SELECT id, admin_password FROM licenses WHERE admin_password_hash IS NULL OR admin_password IS NOT NULL`,
+    );
+    for (const row of res.rows) {
+      const plain = row.admin_password ? String(row.admin_password) : DEFAULT_ADMIN_PASSWORD;
+      await this.pool.query(
+        `UPDATE licenses SET admin_password_hash = COALESCE(admin_password_hash, $2), admin_password = NULL WHERE id = $1`,
+        [row.id, hashPassword(plain)],
+      );
+    }
+    if (res.rows.length) console.log(`[DatabaseService] Hashed ${res.rows.length} license admin password(s).`);
+  }
+
   private async initSchema() {
     await this.pool.query(`
       -- Clean up non-license tables from Neon PostgreSQL to preserve zero-bandwidth and free tier storage
@@ -75,13 +97,17 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         modules JSONB NOT NULL DEFAULT '{}'::jsonb,
         schema_id TEXT,
         admin_username TEXT DEFAULT 'admin',
-        admin_password TEXT DEFAULT '1234',
+        admin_password TEXT,
+        admin_password_hash TEXT,
         created_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW()
       );
 
       ALTER TABLE licenses ADD COLUMN IF NOT EXISTS admin_username TEXT DEFAULT 'admin';
-      ALTER TABLE licenses ADD COLUMN IF NOT EXISTS admin_password TEXT DEFAULT '1234';
+      ALTER TABLE licenses ADD COLUMN IF NOT EXISTS admin_password TEXT;
+      -- Plain-text admin passwords are replaced by a hash (see migrateAdminPasswords)
+      ALTER TABLE licenses ALTER COLUMN admin_password DROP DEFAULT;
+      ALTER TABLE licenses ADD COLUMN IF NOT EXISTS admin_password_hash TEXT;
       ALTER TABLE licenses ADD COLUMN IF NOT EXISTS business_profiles JSONB DEFAULT '["standard"]'::jsonb;
 
       CREATE TABLE IF NOT EXISTS license_devices (

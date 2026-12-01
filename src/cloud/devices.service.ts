@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { createHash, randomBytes, timingSafeEqual } from 'crypto';
+import { randomBytes } from 'crypto';
 import { DatabaseService } from '../database/database.service';
 import { LicenseRepository } from '../license/license.repository';
+import { LicenseService } from '../license/license.service';
 import { CloudSchemaService } from './cloud-schema.service';
 import { hashToken } from './device-auth.guard';
 import { CloudAuth, isDeviceRole, mapDeviceRow, publicDevice } from './cloud.types';
@@ -19,12 +20,6 @@ export interface RegisterBody {
 
 const clip = (v: unknown, max: number): string => String(v ?? '').trim().slice(0, max);
 
-function sameSecret(a: string, b: string): boolean {
-  const ha = createHash('sha256').update(a).digest();
-  const hb = createHash('sha256').update(b).digest();
-  return timingSafeEqual(ha, hb);
-}
-
 function newId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${randomBytes(5).toString('hex')}`;
 }
@@ -35,6 +30,7 @@ export class DevicesService {
     private readonly db: DatabaseService,
     private readonly schema: CloudSchemaService,
     private readonly licenses: LicenseRepository,
+    private readonly licenseService: LicenseService,
   ) {}
 
   /**
@@ -65,7 +61,7 @@ export class DevicesService {
     } else {
       const user = clip(body.adminUsername, 100);
       const pass = String(body.adminPassword ?? '');
-      if (!user || !pass || !sameSecret(user.toLowerCase(), String(license.adminUsername || 'admin').toLowerCase()) || !sameSecret(pass, String(license.adminPassword || ''))) {
+      if (!user || !pass || !(await this.licenseService.checkAdminCredentials(license.id, user, pass))) {
         throw new ForbiddenException({ ok: false, code: 'bad_credentials', error: 'Admin username or password is wrong.' });
       }
     }

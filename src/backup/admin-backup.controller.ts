@@ -9,13 +9,16 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
+import { PortalAuthGuard } from '../portal-auth/portal-auth';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { BackupService } from './backup.service';
 import { LicenseRepository } from '../license/license.repository';
 
 @Controller('api/admin')
+@UseGuards(PortalAuthGuard)
 export class AdminBackupController {
   constructor(
     private readonly backupService: BackupService,

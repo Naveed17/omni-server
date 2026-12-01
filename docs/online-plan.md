@@ -154,7 +154,7 @@ Command types (Phase 1): `product.update`, `product.create`, `category.upsert`, 
 
 | Phase | Scope |
 |---|---|
-| **0 — Hardening** | Portal auth, remove hard-coded DB URL, hash admin password. |
+| **0 — Hardening** (branch `fix/phase0-security`) | Portal auth, remove hard-coded DB URL, hash admin password. See §13. |
 | **1 — Foundation (this branch)** | `cloud_devices` + 3-role limit + approve/revoke; device tokens; `cloud_records` mirror; `cloud_commands` queue; push / commands / ack; admin summary, products, commands, activity endpoints. Desktop: change journal triggers, background sync client in the Electron main process (push every 60 s, pull commands, apply via local REST, ack), IPC `cloud:status / enable / sync-now`. Off by default. |
 | **1b** | Desktop UI: "Cloud sync" card in Settings (enable, device status, last sync, errors). Portal page: cloud devices per license with revoke. |
 | **2 — Admin desktop** | Omnipos in `admin-desktop` mode: remote inventory screen (products, stock in, price change, counts), reports from the cloud. Users & permissions move to SQLite + cloud. |
@@ -178,3 +178,24 @@ Desktop (`D:\Omnipos`, `src/main/cloud/`):
 Verified so far: both projects typecheck; server services run against an in-memory Postgres (PGlite) covering the 3-role limit, pending → approve (old device revoked), sticky revoke, tenant isolation, push de-duplication, idempotent commands, daily/range summaries and license-disabled lockout; the change-journal triggers run against real SQLite. **Not yet run end-to-end** (Electron app ↔ deployed server) — needs a deploy of this branch to a Vercel preview with a separate Neon branch.
 
 Not in Phase 1 (next): settings UI on the till, portal page for cloud devices, `admin-desktop` mode in Omnipos, users/permissions sync, product images, rate-limiting on `/devices/register`.
+
+## 13. Phase 0 — what was done (branch `fix/phase0-security`)
+
+| Debt | Fix |
+|---|---|
+| `/api/admin/*` open to anyone | `PortalAuthGuard` on every admin controller. `POST /api/portal-auth/login { password }` returns a signed 12-hour token; the portal shows a sign-in page and sends it on every admin call (`lib/portalAuth.ts`). Without the env vars below every admin route answers **503** (closed, never open). |
+| Neon URL + password hard-coded | Fallback removed; the server refuses to start without `DATABASE_URL`. **The old password is in git history: rotate it in Neon and update `DATABASE_URL` on Vercel.** |
+| License admin password in plain text, returned by activate | Stored as PBKDF2-SHA256 (`admin_password_hash`); existing rows are hashed on the first start and the plain column is cleared. `activate` sends `adminUser.passwordHash` only, `validate` and the portal lists send neither. `POST /api/admin/licenses/:id/admin-password` sets a new one. Omnipos desktop (same branch name) checks the login against the hash with WebCrypto. |
+
+### Before deploying
+
+Set on the Vercel project (Production + Preview):
+
+- `PORTAL_ADMIN_PASSWORD` — at least 8 characters (use a long one; there is no per-IP lockout on serverless, only a delay per failed try)
+- `PORTAL_SESSION_SECRET` — at least 32 random characters (changing it signs everyone out)
+- `DATABASE_URL` — the **rotated** Neon connection string
+
+### Compatibility
+
+- Omnipos builds **without** the desktop change still activate, but get no plain password, so a *new* activation creates the local admin with the default `1234` until the app is updated. Already-activated tills keep their local admin password.
+- Omnipos builds **with** the change still work against the old server (they fall back to the plain password when no hash is sent).

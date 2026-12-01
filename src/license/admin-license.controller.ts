@@ -1,8 +1,10 @@
-import { Controller, Get, Post, Delete, Body, Param } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { PortalAuthGuard } from '../portal-auth/portal-auth';
 import { LicenseService } from './license.service';
 import { OmniposModuleFlags } from '../common/modules';
 
 @Controller('api/admin/licenses')
+@UseGuards(PortalAuthGuard)
 export class AdminLicenseController {
   constructor(private readonly licenseService: LicenseService) {}
 
@@ -51,6 +53,11 @@ export class AdminLicenseController {
     return await this.licenseService.updateProfiles(id, businessProfiles);
   }
 
+  @Post(':id/admin-password')
+  async resetAdminPassword(@Param('id') id: string, @Body('password') password: string) {
+    return await this.licenseService.resetAdminPassword(id, password);
+  }
+
   @Delete(':id/devices/:hwid')
   async removeDevice(
     @Param('id') id: string,
@@ -61,6 +68,7 @@ export class AdminLicenseController {
 }
 
 @Controller('api/admin/overview')
+@UseGuards(PortalAuthGuard)
 export class AdminOverviewController {
   constructor(private readonly licenseService: LicenseService) {}
 
