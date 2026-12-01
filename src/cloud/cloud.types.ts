@@ -28,6 +28,8 @@ export const SYNC_ENTITIES = [
   'vendor_transaction',
   'purchase_bill',
   'daily_report',
+  // Till staff accounts (never with a password or password hash)
+  'staff_user',
 ] as const;
 export type SyncEntity = (typeof SYNC_ENTITIES)[number];
 
@@ -36,7 +38,13 @@ export function isSyncEntity(v: unknown): v is SyncEntity {
 }
 
 /** Admin → till commands. The till applies each through its own REST routes. */
-export const COMMAND_TYPES = ['product.update', 'product.create', 'category.upsert', 'stock.movement'] as const;
+export const COMMAND_TYPES = ['product.update', 'product.create', 'category.upsert', 'stock.movement', 'user.upsert'] as const;
+
+/** Permission keys a till user can hold (Omnipos userStorage UserPermissionKey). */
+export const STAFF_PERMISSIONS = [
+  'pos_fastfood', 'pos_omnimart', 'kitchen', 'catalog', 'inventory', 'stock_adjust',
+  'khata', 'refunds', 'expenses', 'reports', 'admin',
+] as const;
 export type CommandType = (typeof COMMAND_TYPES)[number];
 
 export function isCommandType(v: unknown): v is CommandType {
