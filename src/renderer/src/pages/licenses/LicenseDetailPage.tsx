@@ -7,7 +7,7 @@ import {
   MODULES, PLAN_LABEL, PROFILE_BY_KEY, licenseStatus, useBackupCounts, useLicenseActions, useLicenses,
 } from '../../lib/licenses';
 import { StatusChip, expiryInfo, formatDate } from './shared';
-import { BackupsSection, CopyKey, Field, ModulesSection, TerminalsSection } from './sections';
+import { AdminLoginPanel, BackupsSection, CopyKey, Field, ModulesSection, TerminalsSection } from './sections';
 
 type TabKey = 'terminals' | 'modules' | 'backups';
 const TABS: TabKey[] = ['terminals', 'modules', 'backups'];
@@ -219,6 +219,8 @@ export default function LicenseDetailPage() {
                   : 'This license is suspended. Activating restores access on the next check.'}
             </p>
           </div>
+
+          <AdminLoginPanel lic={lic} style={{ animationDelay: '200ms' }} />
         </aside>
       </section>
     </>,

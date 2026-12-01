@@ -37,7 +37,7 @@ export class SyncService {
     const rejected: { entity?: string; id?: string; error: string }[] = [];
     // Last change of a row in the batch wins (one row cannot be upserted twice in one statement)
     const rows = new Map<string, { entity: string; id: string; data: string; deleted: boolean }>();
-    for (const c of changes) {
+    for (let c of changes) {
       const id = typeof c?.id === 'string' ? c.id.trim() : '';
       if (!isSyncEntity(c?.entity)) {
         rejected.push({ entity: c?.entity, id, error: 'unknown entity' });
@@ -48,6 +48,11 @@ export class SyncService {
         continue;
       }
       const deleted = c.deleted === true;
+      if (c.entity === 'staff_user' && c.data && typeof c.data === 'object') {
+        // Staff passwords (or their hashes) never leave the till
+        const { password: _p, passwordHash: _h, ...safe } = c.data as Record<string, unknown>;
+        c = { ...c, data: safe };
+      }
       const data = deleted ? '{}' : JSON.stringify(c.data ?? {});
       if (!deleted && (typeof c.data !== 'object' || c.data === null || Array.isArray(c.data))) {
         rejected.push({ entity: c.entity, id, error: 'data must be an object' });

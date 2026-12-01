@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import { CloudAuth, isCommandType, isSyncEntity } from './cloud.types';
+import { CloudAuth, isCommandType, isSyncEntity, STAFF_PERMISSIONS } from './cloud.types';
+import { isPasswordHash } from '../common/password';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const clampLimit = (v: unknown, def: number, max: number) => Math.min(Math.max(Number(v) || def, 1), max);
@@ -9,12 +10,19 @@ function record(r: any) {
   return { entity: r.entity, id: r.record_id, seq: Number(r.seq), deleted: r.deleted, data: r.data, updatedAt: new Date(r.updated_at).toISOString() };
 }
 
+/** A user command shows whether a password was set, never the hash itself. */
+function redactPayload(type: string, payload: any) {
+  if (type !== 'user.upsert' || !payload?.user) return payload;
+  const { passwordHash, ...user } = payload.user;
+  return { ...payload, user: { ...user, passwordSet: !!passwordHash } };
+}
+
 function command(r: any) {
   return {
     id: r.id,
     seq: Number(r.seq),
     type: r.type,
-    payload: r.payload,
+    payload: redactPayload(r.type, r.payload),
     status: r.status,
     createdBy: r.created_by_name,
     createdByDevice: r.created_by_device,
@@ -164,6 +172,23 @@ export class AdminService {
       case 'stock.movement':
         if (!p.productId || !['in', 'out'].includes(p.type) || !(Number(p.quantity) > 0)) throw bad('stock.movement needs productId, type in|out and quantity > 0.');
         break;
+      case 'user.upsert': {
+        const u = p.user;
+        if (!u || typeof u !== 'object') throw bad('user.upsert needs user.');
+        // Passwords travel only as the hash made on the admin device; the cloud never sees one
+        if ('password' in u) throw bad('Send passwordHash, never a password.');
+        if (u.passwordHash !== undefined && !isPasswordHash(u.passwordHash)) throw bad('passwordHash is not a valid hash.');
+        if (!u.id && !u.passwordHash) throw bad('A new user needs a password.');
+        if (u.id !== undefined && !/^[A-Za-z0-9_-]{3,80}$/.test(String(u.id))) throw bad('Bad user id.');
+        if (!u.id && (!/^[a-z0-9._-]{2,40}$/i.test(String(u.username || '')) || !String(u.name || '').trim())) throw bad('A new user needs a username (2-40 letters/digits) and a name.');
+        if (u.username !== undefined && !/^[a-z0-9._-]{2,40}$/i.test(String(u.username))) throw bad('Username: 2-40 letters, digits, . _ -');
+        if (u.role !== undefined && !['admin', 'cashier'].includes(u.role)) throw bad('role must be admin or cashier.');
+        if (u.permissions !== undefined && (!Array.isArray(u.permissions) || u.permissions.some((k: unknown) => !(STAFF_PERMISSIONS as readonly unknown[]).includes(k)))) {
+          throw bad('Unknown permission.');
+        }
+        if (u.isActive !== undefined && typeof u.isActive !== 'boolean') throw bad('isActive must be true or false.');
+        break;
+      }
     }
     const json = JSON.stringify(p);
     if (json.length > 512 * 1024) throw bad('payload too large.');
