@@ -12,7 +12,8 @@
     "build:api": "nest build",
     "build:admin": "vite build",
     "start": "node dist/main.js",
-    "start:prod": "node dist/main.js"
+    "start:prod": "node dist/main.js",
+    "smoke:cloud": "node scripts/smoke-cloud.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.12",
