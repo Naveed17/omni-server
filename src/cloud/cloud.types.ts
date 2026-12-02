@@ -30,6 +30,12 @@ export const SYNC_ENTITIES = [
   'daily_report',
   // Till staff accounts (never with a password or password hash)
   'staff_user',
+  // Full copy of the shop for the owner's PC (same Omnipos, same screens)
+  'stock_batch',
+  'batch_allocation',
+  'quotation',
+  'kitchen_ticket',
+  'app_setting',
 ] as const;
 export type SyncEntity = (typeof SYNC_ENTITIES)[number];
 
