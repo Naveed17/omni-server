@@ -15,6 +15,12 @@ export class DevicesController {
     return this.devices.register(body || {});
   }
 
+  @Post('lookup')
+  @HttpCode(200)
+  lookup(@Body() body: { licenseKey?: string; fingerprint?: string }) {
+    return this.devices.lookup(body || {});
+  }
+
   @Get('me')
   @UseGuards(DeviceAuthGuard)
   @AllowPending()

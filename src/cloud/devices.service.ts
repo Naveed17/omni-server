@@ -124,6 +124,30 @@ export class DevicesService {
     };
   }
 
+  /**
+   * Before a PC turns sync on: which role this PC already has for the license (if any) and
+   * whether the shop's cashier PC is connected, so the app can pick the role on its own.
+   */
+  async lookup(body: { licenseKey?: string; fingerprint?: string }) {
+    await this.schema.ensure();
+    const key = clip(body.licenseKey, 64).toUpperCase();
+    const fingerprint = clip(body.fingerprint, 200);
+    if (!key || !fingerprint) throw new BadRequestException({ ok: false, code: 'bad_request', error: 'licenseKey and fingerprint are required.' });
+    const license = await this.licenses.findByKey(key);
+    if (!license) throw new ForbiddenException({ ok: false, code: 'license_not_found', error: 'License key not found.' });
+    if (!license.isEnabled) throw new ForbiddenException({ ok: false, code: 'license_disabled', error: 'License is disabled.' });
+    const mine = await this.db.query(
+      `SELECT role FROM cloud_devices WHERE license_id = $1 AND fingerprint = $2 AND status = 'active' AND role IN ('cashier-desktop', 'admin-desktop')
+        ORDER BY created_at DESC LIMIT 1`,
+      [license.id, fingerprint],
+    );
+    const cashier = await this.db.query(
+      `SELECT 1 FROM cloud_devices WHERE license_id = $1 AND role = 'cashier-desktop' AND status = 'active' AND fingerprint <> $2 LIMIT 1`,
+      [license.id, fingerprint],
+    );
+    return { ok: true, thisPc: (mine.rows[0]?.role as string | undefined) ?? null, cashierConnected: cashier.rows.length > 0 };
+  }
+
   me(auth: CloudAuth) {
     return { ok: true, device: publicDevice(auth.device), license: { id: auth.licenseId, name: auth.licenseName } };
   }
