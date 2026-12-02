@@ -172,6 +172,14 @@ export class AdminService {
       case 'stock.movement':
         if (!p.productId || !['in', 'out'].includes(p.type) || !(Number(p.quantity) > 0)) throw bad('stock.movement needs productId, type in|out and quantity > 0.');
         break;
+      case 'api.call': {
+        if (!['POST', 'PUT', 'DELETE'].includes(String(p.method))) throw bad('api.call method must be POST, PUT or DELETE.');
+        if (typeof p.path !== 'string' || !/^\/api\/[A-Za-z0-9/_\-.%]+$/.test(p.path) || p.path.includes('..')) throw bad('api.call path must be a local /api/ path.');
+        break;
+      }
+      case 'change.decide':
+        if (typeof p.requestId !== 'string' || !['approve', 'reject'].includes(p.decision)) throw bad('change.decide needs requestId and decision approve|reject.');
+        break;
       case 'user.upsert': {
         const u = p.user;
         if (!u || typeof u !== 'object') throw bad('user.upsert needs user.');

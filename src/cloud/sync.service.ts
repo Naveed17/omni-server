@@ -99,8 +99,15 @@ export class SyncService {
         WHERE license_id = $1 AND status = 'pending' ORDER BY seq ASC LIMIT $2`,
       [auth.licenseId, Math.min(Math.max(Number(limit) || 50, 1), 200)],
     );
+    // The till asks the owner to approve its stock, product and settings changes only when an
+    // owner device is connected (otherwise they would wait for nobody)
+    const owner = await this.db.query(
+      `SELECT 1 FROM cloud_devices WHERE license_id = $1 AND status = 'active' AND role IN ('admin-desktop', 'admin-mobile') LIMIT 1`,
+      [auth.licenseId],
+    );
     return {
       ok: true,
+      ownerConnected: owner.rows.length > 0,
       commands: res.rows.map((r) => ({
         id: r.id,
         seq: Number(r.seq),
