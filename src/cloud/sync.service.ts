@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { isPasswordHash } from '../common/password';
 import { DatabaseService } from '../database/database.service';
 import { CloudAuth, isSyncEntity } from './cloud.types';
 
@@ -49,9 +50,10 @@ export class SyncService {
       }
       const deleted = c.deleted === true;
       if (c.entity === 'staff_user' && c.data && typeof c.data === 'object') {
-        // Staff passwords (or their hashes) never leave the till
-        const { password: _p, passwordHash: _h, ...safe } = c.data as Record<string, unknown>;
-        c = { ...c, data: safe };
+        // A plain password is never stored. The salted PBKDF2 hash is kept, so the owner's PC
+        // can sign in with the same staff logins as the till.
+        const { password: _p, passwordHash, ...safe } = c.data as Record<string, unknown>;
+        c = { ...c, data: isPasswordHash(passwordHash) ? { ...safe, passwordHash } : safe };
       }
       const data = deleted ? '{}' : JSON.stringify(c.data ?? {});
       if (!deleted && (typeof c.data !== 'object' || c.data === null || Array.isArray(c.data))) {

@@ -186,6 +186,8 @@ export class AdminService {
         // Passwords travel only as the hash made on the admin device; the cloud never sees one
         if ('password' in u) throw bad('Send passwordHash, never a password.');
         if (u.passwordHash !== undefined && !isPasswordHash(u.passwordHash)) throw bad('passwordHash is not a valid hash.');
+        if (u.deleted !== undefined && u.deleted !== true) throw bad('deleted must be true when given.');
+        if (u.deleted === true && !u.id) throw bad('Removing a user needs its id.');
         if (!u.id && !u.passwordHash) throw bad('A new user needs a password.');
         if (u.id !== undefined && !/^[A-Za-z0-9_-]{3,80}$/.test(String(u.id))) throw bad('Bad user id.');
         if (!u.id && (!/^[a-z0-9._-]{2,40}$/i.test(String(u.username || '')) || !String(u.name || '').trim())) throw bad('A new user needs a username (2-40 letters/digits) and a name.');
