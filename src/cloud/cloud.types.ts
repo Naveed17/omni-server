@@ -30,6 +30,14 @@ export const SYNC_ENTITIES = [
   'daily_report',
   // Till staff accounts (never with a password or password hash)
   'staff_user',
+  // Full copy of the shop for the owner's PC (same Omnipos, same screens)
+  'stock_batch',
+  'batch_allocation',
+  'quotation',
+  'kitchen_ticket',
+  'app_setting',
+  // Changes made on the cashier PC that wait for the owner's approval
+  'change_request',
 ] as const;
 export type SyncEntity = (typeof SYNC_ENTITIES)[number];
 
@@ -38,7 +46,17 @@ export function isSyncEntity(v: unknown): v is SyncEntity {
 }
 
 /** Admin → till commands. The till applies each through its own REST routes. */
-export const COMMAND_TYPES = ['product.update', 'product.create', 'category.upsert', 'stock.movement', 'user.upsert'] as const;
+export const COMMAND_TYPES = [
+  'product.update',
+  'product.create',
+  'category.upsert',
+  'stock.movement',
+  'user.upsert',
+  // A change made on the owner's PC (same Omnipos): replayed on the till's own local API
+  'api.call',
+  // The owner approves or rejects a change waiting on the till
+  'change.decide',
+] as const;
 
 /** Permission keys a till user can hold (Omnipos userStorage UserPermissionKey). */
 export const STAFF_PERMISSIONS = [
